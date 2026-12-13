@@ -223,9 +223,10 @@ def normalize_tool_call_entries(args: dict[str, Any]) -> tuple[list[dict[str, An
         raw_calls = [{"name": args.get("name"), "arguments": args.get("arguments")}]
     if isinstance(raw_calls, str):
         # Tolerate the model emitting the batch envelope as a JSON string —
-        # mirror the per-entry `arguments` handling below (#114484).
+        # mirror the per-entry `arguments` handling below (#114484). strict=False at
+        # both sites: models leave literal newlines/tabs inside long string values.
         try:
-            raw_calls = json.loads(raw_calls)
+            raw_calls = json.loads(raw_calls, strict=False)
         except json.JSONDecodeError as e:
             return [], f"tool_call 'calls' is not valid JSON: {e}"
     if isinstance(raw_calls, dict):
@@ -251,7 +252,7 @@ def normalize_tool_call_entries(args: dict[str, Any]) -> tuple[list[dict[str, An
             raw_args = {}
         if isinstance(raw_args, str):
             try:
-                raw_args = json.loads(raw_args)
+                raw_args = json.loads(raw_args, strict=False)
             except json.JSONDecodeError as e:
                 return [], f"tool_call calls[{position}].arguments is not valid JSON: {e}"
         if not isinstance(raw_args, dict):
@@ -441,12 +442,6 @@ _DIRECT_SURFACE_TOOLSETS = CLIENT_SURFACE_TOOLSETS | TOOLSET_SESSION_PLATFORMS.k
 
 # Event-triggered tools deferred BY DEFAULT (a catalog stub suffices). Keep the curated
 # list in DEFAULT_CONFIG so config discovery and runtime behavior cannot drift. An explicit
-# ``defer`` list replaces this wholesale ([] = everything eager). ``clarify`` is deliberately
-# absent: A/B showed deferring it collapsed structured-clarify usage (18/18 -> 7/18) — the
-# ask-the-user affordance must be ambient, a stub is not enough. ``manage_connections`` is
-# deferred only because its catalog line names both of its jobs: with the old first sentence a
-# weak model installed MCP servers through the terminal (18/20 -> 10/20); with the line naming
-# MCP installs it matched eager (18/20, evals/tts_connections_deferral). Keep that sentence.
 _DEFAULT_DEFERRED_TOOLS: frozenset[str] = frozenset(DEFAULT_CONFIG["tools"]["tool_search"]["defer"])
 
 
